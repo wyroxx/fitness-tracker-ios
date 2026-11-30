@@ -2,9 +2,32 @@ import SwiftUI
 import Charts
 
 struct ProfileView: View {
+    @State private var viewModel: ProfileViewModel
+
+    init(viewModel: ProfileViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                if viewModel.isLoadingOverview && viewModel.overview == nil {
+                    ProgressView("Loading profile…")
+                        .frame(maxWidth: .infinity)
+                }
+                if let error = viewModel.overviewError {
+                    VStack(spacing: 8) {
+                        Text("Failed to load profile")
+                            .font(.headline)
+                        Text(error)
+                            .foregroundStyle(.secondary)
+                        Button("Retry") {
+                            Task { await viewModel.loadOverview() }
+                        }
+                        .disabled(viewModel.isLoadingOverview)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
                 VStack(spacing: 24) {
                     HStack {
                         Text("Weekly overview")
@@ -16,20 +39,24 @@ struct ProfileView: View {
                     }
 
                     HStack(spacing: 24) {
-                        metricCard(value: "4", label: "Workouts")
-                        metricCard(value: "28", label: "Sets")
-                        metricCard(value: "9.2t", label: "Volume")
+                        metricCard(value: viewModel.overview.map { String($0.summary.workoutsCount) } ?? "—", label: "Workouts")
+                        metricCard(value: viewModel.overview.map { String($0.summary.setsCount) } ?? "—", label: "Sets")
+                        metricCard(value: volumeText, label: "Volume")
                     }
                 }
 
                 StrengthProgressView()
-                MuscleBalanceView()
+                if let overview = viewModel.overview {
+                    MuscleBalanceView(muscles: overview.muscleDistribution.items)
+                }
                 AICoachView()
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
+        .task { await viewModel.loadOverview() }
+        .refreshable { await viewModel.loadOverview() }
         .background(Color.white)
         .preferredColorScheme(.light)
         .navigationBarTitleDisplayMode(.inline)
@@ -40,6 +67,14 @@ struct ProfileView: View {
             }
         }
     }
+    private var volumeText: String {
+        guard let volume = viewModel.overview?.summary.volumeKg else { return "—" }
+        if volume >= 1000 {
+            return (volume / 1000).formatted(.number.precision(.fractionLength(1))) + "t"
+        }
+        return volume.formatted(.number.precision(.fractionLength(0...1))) + "kg"
+    }
+
     private func metricCard(value: String, label: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
@@ -220,19 +255,18 @@ struct StrengthProgressView: View {
 
 
 private struct MuscleBalanceView: View {
-    private let muscles: [(name: String, balance: Double)] = [
-        ("Chest", 0.87),
-        ("Back", 0.77),
-        ("Legs", 0.54),
-        ("Arms", 0.93)
-    ]
+    let muscles: [MuscleShare]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Muscle Balance")
                 .font(.system(size: 20, weight: .semibold))
 
-            ForEach(muscles, id: \.name) { muscle in
+            if muscles.isEmpty || muscles.allSatisfy({ $0.share == 0 }) {
+                Text("No muscle activity in the last 7 days")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(muscles) { muscle in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(muscle.name)
                         .font(.system(size: 16))
@@ -241,14 +275,14 @@ private struct MuscleBalanceView: View {
                             Capsule().fill(Color(.systemGray5))
                             Capsule()
                                 .fill(Color.blue)
-                                .frame(width: geometry.size.width * muscle.balance)
+                                .frame(width: geometry.size.width * min(max(muscle.share, 0), 1))
                         }
                     }
                     .frame(height: 7)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(muscle.name)
-                .accessibilityValue("\(Int(muscle.balance * 100)) percent")
+                .accessibilityValue("\(Int(muscle.share * 100)) percent of the most trained muscle group")
             }
         }
         .profileCard()
@@ -331,11 +365,5 @@ private extension View {
                     .fill(.white)
                     .shadow(color: .black.opacity(0.08), radius: 12, y: 3)
             }
-    }
-}
-
-#Preview {
-    NavigationStack {
-        ProfileView()
     }
 }

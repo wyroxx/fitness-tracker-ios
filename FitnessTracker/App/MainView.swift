@@ -4,6 +4,7 @@ struct MainView: View {
     let exerciseRepository: ExerciseRepository
     let muscleGroupRepository: MuscleGroupRepository
     let workoutRepository: WorkoutRepository
+    let profileRepository: ProfileRepository
 
     var body: some View {
         TabView {
@@ -25,7 +26,7 @@ struct MainView: View {
 
             Tab("Profile", systemImage: "person.fill") {
                 NavigationStack {
-                    ProfileView()
+                    ProfileView(viewModel: ProfileViewModel(repository: profileRepository))
                 }
             }
         }

@@ -6,6 +6,7 @@ struct RootView: View {
     let exerciseRepository: ExerciseRepository
     let muscleGroupRepository: MuscleGroupRepository
     let workoutRepository: WorkoutRepository
+    let profileRepository: ProfileRepository
 
     var body: some View {
         switch sessionStore.state {
@@ -30,7 +31,8 @@ struct RootView: View {
             MainView(
                 exerciseRepository: exerciseRepository,
                 muscleGroupRepository: muscleGroupRepository,
-                workoutRepository: workoutRepository
+                workoutRepository: workoutRepository,
+                profileRepository: profileRepository
             )
         }
     }
