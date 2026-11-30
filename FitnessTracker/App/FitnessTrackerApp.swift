@@ -8,6 +8,7 @@ struct FitnessTrackerApp: App {
     private let exerciseRepository: ExerciseRepository
     private let muscleGroupRepository: MuscleGroupRepository
     private let workoutRepository: WorkoutRepository
+    private let profileRepository: ProfileRepository
     
     init() {
         let storage = KeychainTokenStorage()
@@ -29,6 +30,7 @@ struct FitnessTrackerApp: App {
         self.exerciseRepository = ExerciseRepositoryImpl(apiClient: apiClient)
         self.muscleGroupRepository = MuscleGroupRepositoryImpl(apiClient: apiClient)
         self.workoutRepository = WorkoutRepositoryImpl(apiClient: apiClient)
+        self.profileRepository = ProfileRepositoryImpl(apiClient: apiClient)
     }
     
     var body: some Scene {
@@ -38,7 +40,8 @@ struct FitnessTrackerApp: App {
                 authRepository: authRepository,
                 exerciseRepository: exerciseRepository,
                 muscleGroupRepository: muscleGroupRepository,
-                workoutRepository: workoutRepository
+                workoutRepository: workoutRepository,
+                profileRepository: profileRepository
             )
             .task {
                 await sessionStore.restore()

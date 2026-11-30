@@ -7,17 +7,24 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		97EAF11E30BDCDE200B273E5 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 97EAF11D30BDCDD900B273E5 /* README.md */; };
 		AC104A103000000000000001 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = AC104A103000000000000003 /* KeychainAccess */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		9771FC803058734800D76615 /* FitnessTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FitnessTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		97EAF11D30BDCDD900B273E5 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		9771FC823058734800D76615 /* FitnessTracker */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = FitnessTracker;
+			sourceTree = "<group>";
+		};
+		97EAF11F30BDCDED00B273E5 /* screenshots */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = screenshots;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -37,6 +44,8 @@
 		9771FC773058734800D76615 = {
 			isa = PBXGroup;
 			children = (
+				97EAF11F30BDCDED00B273E5 /* screenshots */,
+				97EAF11D30BDCDD900B273E5 /* README.md */,
 				9771FC823058734800D76615 /* FitnessTracker */,
 				9771FC813058734800D76615 /* Products */,
 			);
@@ -67,6 +76,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				9771FC823058734800D76615 /* FitnessTracker */,
+				97EAF11F30BDCDED00B273E5 /* screenshots */,
 			);
 			name = FitnessTracker;
 			packageProductDependencies = (
@@ -118,6 +128,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				97EAF11E30BDCDE200B273E5 /* README.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
