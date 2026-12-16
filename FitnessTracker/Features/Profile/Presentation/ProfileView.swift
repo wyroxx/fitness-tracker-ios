@@ -49,7 +49,7 @@ struct ProfileView: View {
                 if let overview = viewModel.overview {
                     MuscleBalanceView(muscles: overview.muscleDistribution.items)
                 }
-                AICoachView()
+                AICoachView(viewModel: viewModel)
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -290,6 +290,8 @@ private struct MuscleBalanceView: View {
 }
 
 private struct AICoachView: View {
+    let viewModel: ProfileViewModel
+
     @State private var question = ""
     @State private var submittedQuestion: String?
     @FocusState private var isQuestionFocused: Bool
@@ -308,32 +310,41 @@ private struct AICoachView: View {
                     .font(.system(size: 20, weight: .semibold))
             }
 
-            Text("You've logged around 4 direct biceps sets per week, mainly through incline dumbbell curls and cable curls.")
-
-            Text("Consider gradually increasing to 6–8 direct sets per week split across two sessions, if you're recovering well. Keep your movements controlled and prioritize a full, comfortable range of motion.")
-
-            if let submittedQuestion {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(submittedQuestion)
-                        .fontWeight(.medium)
-                    Text("Demo mode — personalized coach replies are coming soon.")
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                switch viewModel.coachMessageState {
+                case .idle:
+                    EmptyView()
+                case .loading:
+                    ProgressView("Asking your coach…")
+                case .success(let answer):
+                    if let submittedQuestion {
+                        Text(submittedQuestion)
+                            .fontWeight(.medium)
+                    }
+                    Text(answer)
+                case .failure(let message):
+                    Text(message)
+                        .foregroundStyle(.red)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(Color.blue.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
             }
 
             HStack(spacing: 10) {
                 TextField("Ask here...", text: $question, axis: .vertical)
                     .lineLimit(1...4)
                     .focused($isQuestionFocused)
+                    .disabled(viewModel.isCoachLoading)
                     .accessibilityLabel("Ask AI Coach")
 
                 Button {
-                    submittedQuestion = trimmedQuestion
-                    question = ""
+                    let message = trimmedQuestion
                     isQuestionFocused = false
+                    Task {
+                        await viewModel.askCoach(question: message)
+                        if case .success = viewModel.coachMessageState {
+                            submittedQuestion = message
+                            question = ""
+                        }
+                    }
                 } label: {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 18, weight: .semibold))
@@ -342,13 +353,18 @@ private struct AICoachView: View {
                         .background(Color.blue, in: Circle())
                         .frame(width: 44, height: 44)
                 }
-                .disabled(trimmedQuestion.isEmpty)
+                .disabled(!(1...2000).contains(trimmedQuestion.count) || viewModel.isCoachLoading)
                 .accessibilityLabel("Send question")
             }
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .padding(.vertical, 6)
             .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 28))
+            if trimmedQuestion.count > 2000 {
+                Text("Use 2,000 characters or fewer.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .font(.system(size: 16))
         .profileCard()

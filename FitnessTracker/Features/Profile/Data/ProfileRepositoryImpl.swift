@@ -15,4 +15,17 @@ struct ProfileRepositoryImpl: ProfileRepository {
         let dto: ProfileOverviewDTO = try await apiClient.get(endpoint)
         return dto.toDomain()
     }
+    
+    func askCoach(question: String) async throws -> String {
+        let body = CoachMessageRequestDTO(
+            question: question,
+            timezone: TimeZone.current.identifier,
+            locale: "en"
+        )
+        let dto: CoachMessageResponseDTO = try await apiClient.post(
+            "/profile/coach/messages",
+            body: body
+        )
+        return dto.answer
+    }
 }

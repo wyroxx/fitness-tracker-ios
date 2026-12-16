@@ -9,6 +9,14 @@ final class ProfileViewModel {
     private(set) var overview: ProfileOverview?
     private(set) var isLoadingOverview = false
     private(set) var overviewError: String?
+    private(set) var coachMessageState: CoachMessageState = .idle
+    
+    var isCoachLoading: Bool {
+        if case .loading = coachMessageState {
+            return true
+        }
+        return false
+    }
 
     init(repository: ProfileRepository) {
         self.repository = repository
@@ -34,4 +42,33 @@ final class ProfileViewModel {
             overviewError = error.localizedDescription
         }
     }
+    
+    func askCoach(question: String) async {
+        let question = question.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        
+        guard (1...2000).contains(question.count), !isCoachLoading else { return }
+        
+        coachMessageState = .loading
+        
+        do {
+            let answer = try await repository.askCoach(question: question)
+            try Task.checkCancellation()
+            coachMessageState = .success(answer)
+        } catch is CancellationError {
+            coachMessageState = .idle
+        } catch let error as URLError where error.code == .cancelled {
+            coachMessageState = .idle
+        } catch {
+            coachMessageState = .failure(error.localizedDescription)
+        }
+    }
+}
+
+enum CoachMessageState {
+    case idle
+    case loading
+    case success(String)
+    case failure(String)
 }
