@@ -48,9 +48,11 @@ struct ProfileView: View {
                 if let overview = viewModel.overview {
                     StrengthProgressView(viewModel: viewModel, exercises: overview.strengthExercises)
                 }
-                if let overview = viewModel.overview {
-                    MuscleBalanceView(muscles: overview.muscleDistribution.items)
-                }
+                MuscleBalanceView(
+                    muscles: viewModel.overview?.muscleDistribution.items ?? [],
+                    isLoading: viewModel.isLoadingOverview || (viewModel.overview == nil && viewModel.overviewError == nil),
+                    hasLoadError: viewModel.overview == nil && viewModel.overviewError != nil
+                )
                 AICoachView(viewModel: viewModel)
             }
             .padding(.horizontal, 20)
@@ -321,35 +323,90 @@ private struct StrengthProgressView: View {
 private struct MuscleBalanceView: View {
     let muscles: [MuscleShare]
 
+    let isLoading: Bool
+    let hasLoadError: Bool
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Muscle Balance")
                 .font(.system(size: 20, weight: .semibold))
 
-            if muscles.isEmpty || muscles.allSatisfy({ $0.share == 0 }) {
-                Text("No muscle activity in the last 7 days")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(muscles) { muscle in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(muscle.name)
-                        .font(.system(size: 16))
-                    GeometryReader { geometry in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color(.systemGray5))
-                            Capsule()
-                                .fill(Color.blue)
-                                .frame(width: geometry.size.width * min(max(muscle.share, 0), 1))
+            if isLoading && muscles.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(0..<4) { _ in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Muscle group")
+                                .font(.system(size: 16))
+                                .redacted(reason: .placeholder)
+                            MuscleLoadingWave()
                         }
                     }
-                    .frame(height: 7)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(muscle.name)
-                .accessibilityValue("\(Int(muscle.share * 100)) percent of the most trained muscle group")
+                .accessibilityLabel("Loading muscle balance")
+            } else if hasLoadError {
+                Text("Couldn’t load muscle balance.")
+                    .foregroundStyle(.secondary)
+            } else {
+                if muscles.allSatisfy({ $0.share == 0 }) {
+                    Text("No muscle activity in the last 7 days")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(muscles) { muscle in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(muscle.name)
+                            .font(.system(size: 16))
+                        if isLoading {
+                            MuscleLoadingWave()
+                        } else {
+                            GeometryReader { geometry in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color(.systemGray5))
+                                    Capsule()
+                                        .fill(Color.blue)
+                                        .frame(width: geometry.size.width * min(max(muscle.share, 0), 1))
+                                }
+                            }
+                            .frame(height: 7)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(muscle.name)
+                    .accessibilityValue(isLoading ? "Loading" : "\(Int(muscle.share * 100)) percent of the most trained muscle group")
+                }
             }
         }
         .profileCard()
+    }
+}
+
+private struct MuscleLoadingWave: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Capsule()
+            .fill(Color(.systemGray5))
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { geometry in
+                        let width = geometry.size.width
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(0.9), .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: width * 0.5)
+                        .keyframeAnimator(initialValue: CGFloat.zero, repeating: true) { band, progress in
+                            band.offset(x: width * (1.5 * progress - 0.5))
+                        } keyframes: { _ in
+                            LinearKeyframe(1, duration: 1.25)
+                        }
+                    }
+                }
+            }
+            .clipShape(Capsule())
+            .frame(height: 7)
+            .accessibilityHidden(true)
     }
 }
 
