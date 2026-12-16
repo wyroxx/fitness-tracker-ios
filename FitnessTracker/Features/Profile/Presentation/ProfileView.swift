@@ -4,6 +4,8 @@ import Charts
 struct ProfileView: View {
     @State private var viewModel: ProfileViewModel
 
+    @State private var insightRequestID = UUID()
+
     init(viewModel: ProfileViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
@@ -53,14 +55,20 @@ struct ProfileView: View {
                     isLoading: viewModel.isLoadingOverview || (viewModel.overview == nil && viewModel.overviewError == nil),
                     hasLoadError: viewModel.overview == nil && viewModel.overviewError != nil
                 )
-                AICoachView(viewModel: viewModel)
+                AICoachView(viewModel: viewModel) { insightRequestID = UUID() }
+                    .task(id: viewModel.showsCoachInsight ? insightRequestID : nil) {
+                        await viewModel.loadCoachInsight()
+                    }
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
         .task { await viewModel.loadOverview() }
-        .refreshable { await viewModel.loadOverview() }
+        .refreshable {
+            insightRequestID = UUID()
+            await viewModel.loadOverview()
+        }
         .background(Color.white)
         .preferredColorScheme(.light)
         .navigationBarTitleDisplayMode(.inline)
@@ -338,7 +346,7 @@ private struct MuscleBalanceView: View {
                             Text("Muscle group")
                                 .font(.system(size: 16))
                                 .redacted(reason: .placeholder)
-                            MuscleLoadingWave()
+                            LoadingWave()
                         }
                     }
                 }
@@ -357,7 +365,7 @@ private struct MuscleBalanceView: View {
                         Text(muscle.name)
                             .font(.system(size: 16))
                         if isLoading {
-                            MuscleLoadingWave()
+                            LoadingWave()
                         } else {
                             GeometryReader { geometry in
                                 ZStack(alignment: .leading) {
@@ -380,7 +388,7 @@ private struct MuscleBalanceView: View {
     }
 }
 
-private struct MuscleLoadingWave: View {
+private struct LoadingWave: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -412,9 +420,9 @@ private struct MuscleLoadingWave: View {
 
 private struct AICoachView: View {
     let viewModel: ProfileViewModel
+    let retryInsight: () -> Void
 
     @State private var question = ""
-    @State private var submittedQuestion: String?
     @FocusState private var isQuestionFocused: Bool
 
     private var trimmedQuestion: String {
@@ -431,22 +439,20 @@ private struct AICoachView: View {
                     .font(.system(size: 20, weight: .semibold))
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                switch viewModel.coachMessageState {
-                case .idle:
-                    EmptyView()
-                case .loading:
-                    ProgressView("Asking your coach…")
-                case .success(let answer):
-                    if let submittedQuestion {
-                        Text(submittedQuestion)
-                            .fontWeight(.medium)
-                    }
-                    Text(answer)
-                case .failure(let message):
-                    Text(message)
-                        .foregroundStyle(.red)
+            switch viewModel.coachState {
+            case .insight(let state):
+                insightContent(state)
+            case .idle:
+                EmptyView()
+            case .asking:
+                loadingLines(label: "Preparing your answer")
+            case .answer(let question, let text):
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(question).fontWeight(.medium)
+                    Text(text)
                 }
+            case .failure(let message):
+                Text(message).foregroundStyle(.red)
             }
 
             HStack(spacing: 10) {
@@ -458,12 +464,12 @@ private struct AICoachView: View {
 
                 Button {
                     let message = trimmedQuestion
+                    question = ""
                     isQuestionFocused = false
                     Task {
                         await viewModel.askCoach(question: message)
-                        if case .success = viewModel.coachMessageState {
-                            submittedQuestion = message
-                            question = ""
+                        if case .failure = viewModel.coachState, question.isEmpty {
+                            question = message
                         }
                     }
                 } label: {
@@ -490,6 +496,42 @@ private struct AICoachView: View {
         .font(.system(size: 16))
         .profileCard()
     }
+
+    @ViewBuilder
+    private func insightContent(_ state: CoachInsightState) -> some View {
+        switch state {
+        case .loading:
+            loadingLines(label: "Preparing your recommendation")
+        case .ready(let text):
+            Text(text)
+        case .insufficientData:
+            Text("Log a working set to get a training recommendation.")
+                .foregroundStyle(.secondary)
+        case .unavailable(let message, let retryAt):
+            VStack(alignment: .leading, spacing: 8) {
+                Text(message).foregroundStyle(.secondary)
+                if let retryAt {
+                    TimelineView(.explicit([Date.now, retryAt].sorted())) { context in
+                        Button("Retry", action: retryInsight)
+                            .disabled(context.date < retryAt)
+                    }
+                }
+            }
+        }
+    }
+
+    private func loadingLines(label: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LoadingWave()
+            GeometryReader { proxy in
+                LoadingWave().frame(width: proxy.size.width * 0.72)
+            }
+            .frame(height: 7)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
 }
 
 private extension View {

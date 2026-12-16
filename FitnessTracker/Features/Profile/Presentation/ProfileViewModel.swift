@@ -13,12 +13,15 @@ final class ProfileViewModel {
     private(set) var strengthRequestID = UUID()
     private(set) var strengthProgress: StrengthProgress?
     private(set) var strengthError: String?
-    private(set) var coachMessageState: CoachMessageState = .idle
-    
+    private(set) var coachState: CoachCardState = .insight(.loading)
+
+    var showsCoachInsight: Bool {
+        if case .insight = coachState { return true }
+        return false
+    }
+
     var isCoachLoading: Bool {
-        if case .loading = coachMessageState {
-            return true
-        }
+        if case .asking = coachState { return true }
         return false
     }
 
@@ -73,6 +76,45 @@ final class ProfileViewModel {
         }
     }
 
+    func loadCoachInsight() async {
+        guard case .insight(let insightState) = coachState else { return }
+        if case .unavailable(_, let retryAt?) = insightState, retryAt > .now { return }
+        coachState = .insight(.loading)
+        do {
+            while !Task.isCancelled && showsCoachInsight {
+                let insight = try await repository.getCoachInsight()
+                guard !Task.isCancelled, showsCoachInsight else { return }
+                if insight.isStale || insight.status == .pending {
+                    try await Task.sleep(for: .seconds(max(1, insight.retryAfterSeconds ?? 2)))
+                    continue
+                }
+                switch insight.status {
+                case .ready:
+                    guard let text = insight.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    else { throw APIError.invalidResponse }
+                    coachState = .insight(.ready(text))
+                case .insufficientData:
+                    coachState = .insight(.insufficientData)
+                case .unavailable:
+                    let retryAt = Date.now.addingTimeInterval(TimeInterval(insight.retryAfterSeconds ?? 0))
+                    coachState = .insight(.unavailable("Coach recommendations are unavailable.",
+                                                     retryAt: insight.error?.retryable == true ? retryAt : nil))
+                case .pending:
+                    continue
+                }
+                return
+            }
+        } catch {
+            guard !Task.isCancelled, showsCoachInsight else { return }
+            if case APIError.httpError(429, let seconds) = error {
+                let retryAt = Date.now.addingTimeInterval(TimeInterval(seconds ?? 0))
+                coachState = .insight(.unavailable("Coach request limit reached.", retryAt: retryAt))
+            } else {
+                coachState = .insight(.unavailable("Couldn’t load your recommendation.", retryAt: .now))
+            }
+        }
+    }
+
     func askCoach(question: String) async {
         let question = question.trimmingCharacters(
             in: .whitespacesAndNewlines
@@ -80,25 +122,33 @@ final class ProfileViewModel {
         
         guard (1...2000).contains(question.count), !isCoachLoading else { return }
         
-        coachMessageState = .loading
+        coachState = .asking
         
         do {
             let answer = try await repository.askCoach(question: question)
             try Task.checkCancellation()
-            coachMessageState = .success(answer)
+            coachState = .answer(question: question, text: answer)
         } catch is CancellationError {
-            coachMessageState = .idle
+            coachState = .idle
         } catch let error as URLError where error.code == .cancelled {
-            coachMessageState = .idle
+            coachState = .idle
         } catch {
-            coachMessageState = .failure(error.localizedDescription)
+            coachState = .failure(error.localizedDescription)
         }
     }
 }
 
-enum CoachMessageState {
+enum CoachCardState {
+    case insight(CoachInsightState)
     case idle
-    case loading
-    case success(String)
+    case asking
+    case answer(question: String, text: String)
     case failure(String)
+}
+
+enum CoachInsightState {
+    case loading
+    case ready(String)
+    case insufficientData
+    case unavailable(String, retryAt: Date?)
 }

@@ -37,7 +37,7 @@ struct AuthRepositoryImpl: AuthRepository {
         do {
             try await refreshCoordinator.refresh()
             return true
-        } catch APIError.httpError(statusCode: 401) {
+        } catch APIError.httpError(statusCode: 401, retryAfter: _) {
             try storage.clear()
             return false
         }
