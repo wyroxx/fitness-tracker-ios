@@ -16,6 +16,17 @@ struct ProfileRepositoryImpl: ProfileRepository {
         return dto.toDomain()
     }
     
+    func getStrengthProgress(exerciseId: Int) async throws -> StrengthProgress {
+        var components = URLComponents()
+        components.path = "/profile/strength-progress"
+        components.queryItems = [
+            URLQueryItem(name: "exercise_id", value: String(exerciseId)),
+            URLQueryItem(name: "timezone", value: TimeZone.current.identifier)
+        ]
+        guard let endpoint = components.string else { throw APIError.invalidURL }
+        return try await apiClient.get(endpoint)
+    }
+
     func askCoach(question: String) async throws -> String {
         let body = CoachMessageRequestDTO(
             question: question,

@@ -45,7 +45,9 @@ struct ProfileView: View {
                     }
                 }
 
-                StrengthProgressView()
+                if let overview = viewModel.overview {
+                    StrengthProgressView(viewModel: viewModel, exercises: overview.strengthExercises)
+                }
                 if let overview = viewModel.overview {
                     MuscleBalanceView(muscles: overview.muscleDistribution.items)
                 }
@@ -98,161 +100,223 @@ struct ProfileView: View {
     }
 }
 
-struct StrengthRecord: Identifiable {
-    let id = UUID()
-    let date: Date
-    let weight: Double
-}
+private struct StrengthProgressView: View {
+    let viewModel: ProfileViewModel
+    let exercises: [StrengthExercise]
 
-struct StrengthProgressView: View {
-    @State private var selectedExercise = "Bench Press"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    let exercises = [
-        "Bench Press",
-        "Squat",
-        "Deadlift"
-    ]
+    private let plotHeight: CGFloat = 210
 
-    let records: [StrengthRecord] = [
-        .init(date: .now.addingTimeInterval(-35 * 86400), weight: 80),
-        .init(date: .now.addingTimeInterval(-28 * 86400), weight: 84),
-        .init(date: .now.addingTimeInterval(-21 * 86400), weight: 86),
-        .init(date: .now.addingTimeInterval(-14 * 86400), weight: 84),
-        .init(date: .now.addingTimeInterval(-7 * 86400), weight: 86),
-        .init(date: .now, weight: 90)
-    ]
+    private var showsChart: Bool {
+        let status = viewModel.strengthProgress?.status
+        return status == .ready || status == .insufficientData
+    }
+
+    private var appearanceAnimation: Animation? {
+        showsChart && !reduceMotion ? .easeOut(duration: 0.2) : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Strength progress")
                     .font(.system(size: 20, weight: .semibold))
-
                 Spacer()
-
-                Text("+8.3%")
+                let percent = viewModel.strengthProgress?.change?.percent
+                Text(((percent ?? 0) / 100).formatted(.percent.precision(.fractionLength(0...1)).sign(strategy: .always(includingZero: false))))
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.green)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(
-                        Color.green.opacity(0.2),
-                        in: Capsule()
-                    )
+                    .background(Color.green.opacity(0.2), in: Capsule())
+                    .opacity(percent == nil ? 0 : 1)
+                    .accessibilityHidden(percent == nil)
+                    .animation(appearanceAnimation, value: percent != nil)
             }
-            Menu {
-                ForEach(exercises, id: \.self) { exercise in
-                    Button(exercise) {
-                        selectedExercise = exercise
+
+            if let selected = viewModel.selectedStrengthExercise {
+                Menu {
+                    ForEach(exercises) { exercise in
+                        Button(exercise.name) {
+                            viewModel.selectStrengthExercise(exercise)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(selected.name)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .font(.system(size: 14))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color(.systemGray5), in: Capsule())
+                }
+
+                Text("Estimated 1RM")
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(maxWidth: .infinity)
+                    .opacity(showsChart ? 1 : 0)
+                    .accessibilityHidden(!showsChart)
+                    .animation(appearanceAnimation, value: showsChart)
+
+                ZStack {
+                    if let message = viewModel.strengthError {
+                        VStack(spacing: 12) {
+                            Text(message).foregroundStyle(.secondary)
+                            Button("Retry") { viewModel.selectStrengthExercise(selected) }
+                        }
+                    } else if let progress = viewModel.strengthProgress {
+                        switch progress.status {
+                        case .ready, .insufficientData:
+                            strengthChart(progress.points)
+                                .transition(.opacity)
+                        case .noData:
+                            Text("No 1RM estimates in the last six weeks.")
+                        case .unsupported:
+                            Text("1RM estimates are unavailable for this exercise.")
+                        }
+                    } else {
+                        ProgressView("Loading strength progress…")
+                            .transition(.identity)
                     }
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(selectedExercise)
-
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                }
-                .font(.system(size: 14))
-                .foregroundStyle(.black)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Color(.systemGray5), in: Capsule())
-            }
-
-            Text("Estimated 1RM")
-                .font(.system(size: 14, weight: .medium))
                 .frame(maxWidth: .infinity)
+                .frame(height: plotHeight)
+                .padding(.bottom, 32)
+                .animation(appearanceAnimation, value: showsChart)
 
-            Chart {
-                ForEach(records) { record in
+                let needsMoreData = viewModel.strengthProgress?.status == .insufficientData
+                Text("Progress is available after two weeks with estimates.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .opacity(needsMoreData ? 1 : 0)
+                    .accessibilityHidden(!needsMoreData)
+            } else {
+                Text("No exercises with 1RM estimates in the last six weeks.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: viewModel.strengthRequestID) { [requestID = viewModel.strengthRequestID] in
+            await viewModel.loadStrengthProgress(requestID: requestID)
+        }
+    }
 
-                    AreaMark(
-                        x: .value("Date", record.date),
-                        yStart: .value("Baseline", 70),
-                        yEnd: .value("1RM", record.weight)
-                    )
-                    .foregroundStyle(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.blue.opacity(0.24), location: 0),
-                                .init(color: Color.blue.opacity(0.08), location: 0.65),
-                                .init(color: Color.blue.opacity(0), location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+    private struct ChartWeek: Identifiable {
+        let date: Date
+        let weight: Double?
+        let segment: Int
+        var id: Date { date }
+    }
 
-                    LineMark(
-                        x: .value("Date", record.date),
-                        y: .value("1RM", record.weight)
-                    )
-                    .foregroundStyle(.blue)
-                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                    .symbol(Circle())
-                    .symbolSize(28)
-                }
-            }
-            .chartXScale(range: .plotDimension(padding: 0))
-            .chartYScale(domain: 70...100)
-            .chartYAxis {
-                AxisMarks(
-                    position: .leading,
-                    values: [70, 80, 90, 100]
-                ) { _ in
-                    AxisValueLabel()
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.gray)
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(Color.gray.opacity(0.16))
-                }
-            }
-            .chartXAxis {
-                AxisMarks(values: records.map(\.date)) {
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(Color.gray.opacity(0.16))
-                }
-            }
-            .chartPlotStyle { plot in
-                plot
-                    .background(.clear)
-                    .overlay {
-                        GeometryReader { geometry in
-                            Path { path in
-                                path.move(to: .zero)
-                                path.addLine(to: CGPoint(x: 0, y: geometry.size.height))
-                                path.addLine(to: CGPoint(x: geometry.size.width, y: geometry.size.height))
-                            }
-                            .stroke(Color.gray.opacity(0.65), lineWidth: 1)
-                        }
-                        .allowsHitTesting(false)
-                    }
-            }
-            .chartOverlay { proxy in
-                GeometryReader { geometry in
-                    if let plotFrame = proxy.plotFrame {
-                        let frame = geometry[plotFrame]
+    private func strengthChart(_ points: [StrengthProgress.Point]) -> some View {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        var segment = 0
+        let records = points.compactMap { point -> ChartWeek? in
+            guard let date = formatter.date(from: point.weekStart) else { return nil }
+            if point.estimated1RmKg == nil { segment += 1 }
+            return ChartWeek(date: date, weight: point.estimated1RmKg, segment: segment)
+        }
+        let weights = records.compactMap(\.weight)
+        let lower = max(0, floor(((weights.min() ?? 0) - 5) / 10) * 10)
+        let upper = ceil(((weights.max() ?? 0) + 5) / 10) * 10
 
-                        ForEach(records) { record in
-                            if let x = proxy.position(forX: record.date) {
-                                Text(record.date, format: .dateTime.month(.abbreviated).day())
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Color.gray)
-                                    .fixedSize()
-                                    .position(x: frame.minX + x, y: frame.maxY + 18)
-                            }
+        return Group {
+            if let firstWeek = records.first?.date, let lastWeek = records.last?.date {
+                Chart {
+                    ForEach(records) { record in
+                        if let weight = record.weight {
+                            AreaMark(
+                                x: .value("Date", record.date),
+                                yStart: .value("Baseline", lower),
+                                yEnd: .value("1RM", weight),
+                                series: .value("Segment", record.segment)
+                            )
+                            .foregroundStyle(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: Color.blue.opacity(0.24), location: 0),
+                                        .init(color: Color.blue.opacity(0.08), location: 0.65),
+                                        .init(color: Color.blue.opacity(0), location: 1)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+
+                            LineMark(
+                                x: .value("Date", record.date),
+                                y: .value("1RM", weight),
+                                series: .value("Segment", record.segment)
+                            )
+                            .foregroundStyle(.blue)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .symbol(Circle())
+                            .symbolSize(28)
                         }
                     }
                 }
-                .allowsHitTesting(false)
+                .chartXScale(domain: firstWeek...lastWeek, range: .plotDimension(padding: 0))
+                .chartYScale(domain: lower...upper)
+                .chartYAxis {
+                    AxisMarks(
+                        position: .leading,
+                        values: .automatic(desiredCount: 4)
+                    ) { _ in
+                        AxisValueLabel()
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.gray)
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                            .foregroundStyle(Color.gray.opacity(0.16))
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: records.map(\.date)) {
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                            .foregroundStyle(Color.gray.opacity(0.16))
+                    }
+                }
+                .chartPlotStyle { plot in
+                    plot
+                        .background(.clear)
+                        .overlay {
+                            GeometryReader { geometry in
+                                Path { path in
+                                    path.move(to: .zero)
+                                    path.addLine(to: CGPoint(x: 0, y: geometry.size.height))
+                                    path.addLine(to: CGPoint(x: geometry.size.width, y: geometry.size.height))
+                                }
+                                .stroke(Color.gray.opacity(0.65), lineWidth: 1)
+                            }
+                            .allowsHitTesting(false)
+                        }
+                }
+                .chartOverlay { proxy in
+                    GeometryReader { geometry in
+                        if let plotFrame = proxy.plotFrame {
+                            let frame = geometry[plotFrame]
+
+                            ForEach(records) { record in
+                                if let x = proxy.position(forX: record.date) {
+                                    Text(record.date, format: .dateTime.month(.abbreviated).day())
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(Color.gray)
+                                        .fixedSize()
+                                        .position(x: frame.minX + x, y: frame.maxY + 18)
+                                }
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
             }
-            .frame(height: 210)
-            .padding(.bottom, 32)
         }
     }
 }
-
 
 private struct MuscleBalanceView: View {
     let muscles: [MuscleShare]

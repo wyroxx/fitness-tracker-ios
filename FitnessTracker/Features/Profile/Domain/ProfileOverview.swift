@@ -1,4 +1,6 @@
 struct ProfileOverview {
+    let strengthExercises: [StrengthExercise]
+    let defaultStrengthExerciseId: Int?
     let summary: WorkoutSummary
     let muscleDistribution: MuscleDistribution
 }

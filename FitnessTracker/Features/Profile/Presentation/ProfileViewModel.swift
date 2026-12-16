@@ -9,6 +9,10 @@ final class ProfileViewModel {
     private(set) var overview: ProfileOverview?
     private(set) var isLoadingOverview = false
     private(set) var overviewError: String?
+    private(set) var selectedStrengthExercise: StrengthExercise?
+    private(set) var strengthRequestID = UUID()
+    private(set) var strengthProgress: StrengthProgress?
+    private(set) var strengthError: String?
     private(set) var coachMessageState: CoachMessageState = .idle
     
     var isCoachLoading: Bool {
@@ -33,7 +37,14 @@ final class ProfileViewModel {
         }
 
         do {
-            overview = try await repository.getProfileOverview()
+            let updated = try await repository.getProfileOverview()
+            overview = updated
+            let exercises = updated.strengthExercises
+            selectStrengthExercise(
+                exercises.first { $0.id == selectedStrengthExercise?.id }
+                    ?? exercises.first { $0.id == updated.defaultStrengthExerciseId }
+                    ?? exercises.first
+            )
         } catch is CancellationError {
             return
         } catch let error as URLError where error.code == .cancelled {
@@ -43,6 +54,25 @@ final class ProfileViewModel {
         }
     }
     
+    func selectStrengthExercise(_ exercise: StrengthExercise?) {
+        selectedStrengthExercise = exercise
+        strengthProgress = nil
+        strengthError = nil
+        strengthRequestID = UUID()
+    }
+
+    func loadStrengthProgress(requestID: UUID) async {
+        guard requestID == strengthRequestID, let exercise = selectedStrengthExercise else { return }
+        do {
+            let progress = try await repository.getStrengthProgress(exerciseId: exercise.id)
+            guard !Task.isCancelled, requestID == strengthRequestID else { return }
+            strengthProgress = progress
+        } catch {
+            guard !Task.isCancelled, requestID == strengthRequestID else { return }
+            strengthError = error.localizedDescription
+        }
+    }
+
     func askCoach(question: String) async {
         let question = question.trimmingCharacters(
             in: .whitespacesAndNewlines
