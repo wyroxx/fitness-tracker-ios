@@ -37,9 +37,9 @@ final class LoginViewModel {
             if error.code != .cancelled {
                 errorMessage = "Unable to connect. Check your connection and try again."
             }
-        } catch APIError.httpError(statusCode: 401) {
+        } catch APIError.httpError(statusCode: 401, retryAfter: _) {
             errorMessage = "Incorrect email or password."
-        } catch APIError.httpError(statusCode: 429) {
+        } catch APIError.httpError(statusCode: 429, retryAfter: _) {
             errorMessage = "Too many attempts. Please try again later."
         } catch {
             errorMessage = "Unable to sign in. Please try again."

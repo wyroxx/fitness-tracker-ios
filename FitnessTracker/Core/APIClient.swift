@@ -58,6 +58,11 @@ final class APIClient {
         return try decoder.decode(Response.self, from: data)
     }
     
+    private func httpError(for response: HTTPURLResponse) -> APIError {
+        let retryAfter = response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+        return .httpError(statusCode: response.statusCode, retryAfter: retryAfter)
+    }
+
     private func authorize(_ request: inout URLRequest) throws {
         guard let tokens = try tokenStorage.read(), !tokens.accessToken.isEmpty else {
             throw APIError.missingAccessToken
@@ -94,13 +99,13 @@ final class APIClient {
             }
             
             guard (200...299).contains(retryHTTP.statusCode) else {
-                throw APIError.httpError(statusCode: retryHTTP.statusCode)
+                throw httpError(for: retryHTTP)
             }
             return retryData
         }
         
         guard (200...299).contains(httpResponse.statusCode) else {
-            throw APIError.httpError(statusCode: httpResponse.statusCode)
+            throw httpError(for: httpResponse)
         }
 
         return data

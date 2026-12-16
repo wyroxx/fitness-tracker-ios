@@ -1,9 +1,13 @@
 struct ProfileOverviewDTO: Decodable {
+    let strengthExercises: [StrengthExercise]?
+    let defaultStrengthExerciseId: Int?
     let summary: WorkoutSummaryDTO
     let muscleDistribution: MuscleDistributionDTO
 
     func toDomain() -> ProfileOverview {
         ProfileOverview(
+            strengthExercises: strengthExercises ?? [],
+            defaultStrengthExerciseId: defaultStrengthExerciseId,
             summary: WorkoutSummary(
                 workoutsCount: summary.workoutsCount,
                 setsCount: summary.setsCount,
