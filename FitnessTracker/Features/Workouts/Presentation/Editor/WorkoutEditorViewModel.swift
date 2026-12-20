@@ -7,7 +7,7 @@ final class WorkoutEditorViewModel {
     private let repository: WorkoutRepository
     private let startedAt = Date()
 
-    var title = "New workout"
+    var title = ""
     var exercises: [WorkoutExercise] = []
     private(set) var isSaving = false
     private(set) var error: Error?

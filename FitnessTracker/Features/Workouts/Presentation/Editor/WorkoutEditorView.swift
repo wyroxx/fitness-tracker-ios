@@ -3,6 +3,8 @@ import SwiftUI
 struct WorkoutEditorView: View {
     @State private var workoutEditorViewModel: WorkoutEditorViewModel
     @State private var isSelectingExercise = false
+    @State private var didFocusTitle = false
+    @FocusState private var isTitleFocused: Bool
     let muscleGroupsViewModel: MuscleGroupsViewModel
     let exerciseRepository: ExerciseRepository
     let onSaved: () -> Void
@@ -21,7 +23,13 @@ struct WorkoutEditorView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            TextField("Workout name", text: $workoutEditorViewModel.title)
+            TextField("New Workout", text: $workoutEditorViewModel.title)
+                .focused($isTitleFocused)
+                .onAppear {
+                    guard !didFocusTitle else { return }
+                    didFocusTitle = true
+                    isTitleFocused = true
+                }
                 .multilineTextAlignment(.center)
                 .font(.system(size: 22, weight: .semibold))
                 .padding(.vertical, 20)
@@ -49,6 +57,7 @@ struct WorkoutEditorView: View {
             }
             HStack(spacing: 60) {
                 Button("Add exercise") {
+                    isTitleFocused = false
                     isSelectingExercise = true
                 }
                 .fullScreenCover(isPresented: $isSelectingExercise) {
