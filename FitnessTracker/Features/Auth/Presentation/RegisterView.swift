@@ -89,7 +89,10 @@ struct RegisterView: View {
                                     .frame(minHeight: 44)
                                     .background(
                                         LinearGradient(
-                                            colors: [accent, Color(red: 32 / 255, green: 69 / 255, blue: 117 / 255)],
+                                            stops: [
+                                                .init(color: accent, location: 0.2),
+                                                .init(color: Color(red: 32 / 255, green: 69 / 255, blue: 117 / 255), location: 1)
+                                            ],
                                             startPoint: .leading,
                                             endPoint: .trailing
                                         ),

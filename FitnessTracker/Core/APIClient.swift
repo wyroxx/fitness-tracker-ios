@@ -84,6 +84,7 @@ final class APIClient {
         requiresAuth: Bool = true
     ) async throws -> Data {
         var request = originalRequest
+        let sessionID = refreshCoordinator.sessionID
         
         if requiresAuth {
             try authorize(&request)
@@ -96,9 +97,12 @@ final class APIClient {
         }
         
         if httpResponse.statusCode == 401 && requiresAuth {
+            // Never retry a previous account's request after sign-out.
+            guard sessionID == refreshCoordinator.sessionID else { throw CancellationError() }
             let rejectedToken = request.value(forHTTPHeaderField: "Authorization")?
                 .replacingOccurrences(of: "Bearer ", with: "", options: .anchored)
             try await refreshCoordinator.refresh(rejectedAccessToken: rejectedToken)
+            guard sessionID == refreshCoordinator.sessionID else { throw CancellationError() }
             try authorize(&request)
             
             let (retryData, retryResponse) = try await URLSession.shared.data(for: request)

@@ -14,6 +14,11 @@ final class SessionStore {
         self.state = state
     }
 
+    func logout() throws {
+        try repository.logout()
+        state = .signedOut
+    }
+
     func restore() async {
         guard state == .unknown, !isRestoring else { return }
         isRestoring = true

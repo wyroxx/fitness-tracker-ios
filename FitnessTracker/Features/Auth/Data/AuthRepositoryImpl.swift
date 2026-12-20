@@ -28,6 +28,12 @@ struct AuthRepositoryImpl: AuthRepository {
         )
     }
     
+    @MainActor
+    func logout() throws {
+        try storage.clear()
+        refreshCoordinator.invalidateSession()
+    }
+
     func restoreSession() async throws -> Bool {
         guard let tokens = try storage.read() else { return false }
         guard !tokens.refreshToken.isEmpty else {
