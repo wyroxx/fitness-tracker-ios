@@ -33,17 +33,17 @@ struct WorkoutEditorView: View {
                 .multilineTextAlignment(.center)
                 .font(.system(size: 22, weight: .semibold))
                 .padding(.vertical, 20)
-            if workoutEditorViewModel.exercises.isEmpty {
+            if workoutEditorViewModel.rows.isEmpty {
                 Text("Add your first exercise")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(workoutEditorViewModel.exercises.indices, id: \.self) { index in
-                            WorkoutExerciseCard(
-                                exercise: workoutEditorViewModel.exercises[index]
-                            )
+                        ForEach(workoutEditorViewModel.rows) { row in
+                            WorkoutExerciseCard(exercise: row.exercise) {
+                                workoutEditorViewModel.removeExercise(id: row.id)
+                            }
                         }
                     }
                     .padding(.vertical, 8)
@@ -66,7 +66,7 @@ struct WorkoutEditorView: View {
                             viewModel: muscleGroupsViewModel,
                             exerciseRepository: exerciseRepository,
                             onExerciseAdded: { exercise in
-                                workoutEditorViewModel.exercises.append(exercise)
+                                workoutEditorViewModel.addExercise(exercise)
                                 isSelectingExercise = false
                             }
                         )

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct WorkoutSetCard: View {
     @Binding var set: WorkoutSet
+    let canRemove: Bool
+    let onRemove: () -> Void
     
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -34,6 +36,12 @@ struct WorkoutSetCard: View {
         .overlay {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(.black.opacity(0.1), lineWidth: 1.5)
+        }
+        .overlay(alignment: .topTrailing) {
+            EditorRemoveButton(action: onRemove)
+                .disabled(!canRemove)
+                .opacity(canRemove ? 1 : 0.3)
+                .accessibilityLabel("Remove set \(set.setNumber)")
         }
     }
 }

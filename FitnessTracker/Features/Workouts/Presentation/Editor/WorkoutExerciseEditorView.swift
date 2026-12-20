@@ -35,8 +35,10 @@ struct WorkoutExerciseEditorView: View {
                 ],
                 spacing: 10
             ) {
-                ForEach(viewModel.sets.indices, id: \.self) { index in
-                    WorkoutSetCard(set: $viewModel.sets[index])
+                ForEach($viewModel.rows) { $row in
+                    WorkoutSetCard(set: $row.set, canRemove: viewModel.canRemoveSet) { [id = row.id] in
+                        viewModel.removeSet(id: id)
+                    }
                 }
             }
             HStack(spacing: 60) {

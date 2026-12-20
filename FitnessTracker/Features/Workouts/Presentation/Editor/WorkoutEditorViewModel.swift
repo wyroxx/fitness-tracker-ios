@@ -4,11 +4,16 @@ import Foundation
 @Observable
 @MainActor
 final class WorkoutEditorViewModel {
+    struct ExerciseRow: Identifiable {
+        let id = UUID()
+        let exercise: WorkoutExercise
+    }
+
     private let repository: WorkoutRepository
     private let startedAt = Date()
 
     var title = ""
-    var exercises: [WorkoutExercise] = []
+    private(set) var rows: [ExerciseRow] = []
     private(set) var isSaving = false
     private(set) var error: Error?
 
@@ -16,11 +21,21 @@ final class WorkoutEditorViewModel {
         self.repository = repository
     }
 
+    func addExercise(_ exercise: WorkoutExercise) {
+        guard !isSaving else { return }
+        rows.append(ExerciseRow(exercise: exercise))
+    }
+
+    func removeExercise(id: UUID) {
+        guard !isSaving else { return }
+        rows.removeAll { $0.id == id }
+    }
+
     var canSave: Bool {
-        !isSaving && !exercises.isEmpty
+        !isSaving && !rows.isEmpty
             && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && exercises.allSatisfy { exercise in
-                !exercise.sets.isEmpty && exercise.sets.allSatisfy { $0.validationError == nil }
+            && rows.allSatisfy { row in
+                !row.exercise.sets.isEmpty && row.exercise.sets.allSatisfy { $0.validationError == nil }
             }
     }
 
@@ -33,7 +48,7 @@ final class WorkoutEditorViewModel {
         let workout = Workout(
             title: title,
             startedAt: ISO8601DateFormatter().string(from: startedAt),
-            exercises: exercises
+            exercises: rows.map(\.exercise)
         )
 
         do {
