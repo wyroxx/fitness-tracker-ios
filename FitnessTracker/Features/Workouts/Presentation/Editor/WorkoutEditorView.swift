@@ -3,6 +3,8 @@ import SwiftUI
 struct WorkoutEditorView: View {
     @State private var workoutEditorViewModel: WorkoutEditorViewModel
     @State private var isSelectingExercise = false
+    @State private var didFocusTitle = false
+    @FocusState private var isTitleFocused: Bool
     let muscleGroupsViewModel: MuscleGroupsViewModel
     let exerciseRepository: ExerciseRepository
     let onSaved: () -> Void
@@ -21,21 +23,27 @@ struct WorkoutEditorView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            TextField("Workout name", text: $workoutEditorViewModel.title)
+            TextField("New Workout", text: $workoutEditorViewModel.title)
+                .focused($isTitleFocused)
+                .onAppear {
+                    guard !didFocusTitle else { return }
+                    didFocusTitle = true
+                    isTitleFocused = true
+                }
                 .multilineTextAlignment(.center)
                 .font(.system(size: 22, weight: .semibold))
                 .padding(.vertical, 20)
-            if workoutEditorViewModel.exercises.isEmpty {
+            if workoutEditorViewModel.rows.isEmpty {
                 Text("Add your first exercise")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(workoutEditorViewModel.exercises.indices, id: \.self) { index in
-                            WorkoutExerciseCard(
-                                exercise: workoutEditorViewModel.exercises[index]
-                            )
+                        ForEach(workoutEditorViewModel.rows) { row in
+                            WorkoutExerciseCard(exercise: row.exercise) {
+                                workoutEditorViewModel.removeExercise(id: row.id)
+                            }
                         }
                     }
                     .padding(.vertical, 8)
@@ -49,6 +57,7 @@ struct WorkoutEditorView: View {
             }
             HStack(spacing: 60) {
                 Button("Add exercise") {
+                    isTitleFocused = false
                     isSelectingExercise = true
                 }
                 .fullScreenCover(isPresented: $isSelectingExercise) {
@@ -57,7 +66,7 @@ struct WorkoutEditorView: View {
                             viewModel: muscleGroupsViewModel,
                             exerciseRepository: exerciseRepository,
                             onExerciseAdded: { exercise in
-                                workoutEditorViewModel.exercises.append(exercise)
+                                workoutEditorViewModel.addExercise(exercise)
                                 isSelectingExercise = false
                             }
                         )

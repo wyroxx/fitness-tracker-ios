@@ -76,7 +76,7 @@ struct WorkoutCard: View {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(exercise.sets.indices, id: \.self) { setIndex in
                                 let set = exercise.sets[setIndex]
-                                Text("Set \(set.setNumber): \(set.weight.map { String($0) } ?? "—") kg × \(set.reps.map { String($0) } ?? "—")")
+                                Text(set.displayText)
                                     .font(.body)
                             }
                         }
