@@ -6,11 +6,18 @@ final class TokenRefreshCoordinator {
     private let storage: TokenStorage
     private let session: URLSession
     private var refreshTask: Task<Void, Error>?
+    private(set) var sessionID = UUID()
 
     init(baseURL: String, storage: TokenStorage, session: URLSession = .shared) {
         self.baseURL = baseURL
         self.storage = storage
         self.session = session
+    }
+
+    func invalidateSession() {
+        sessionID = UUID()
+        refreshTask?.cancel()
+        refreshTask = nil
     }
 
     func refresh(rejectedAccessToken: String? = nil) async throws {
@@ -51,10 +58,13 @@ final class TokenRefreshCoordinator {
             guard !newTokens.accessToken.isEmpty, !newTokens.refreshToken.isEmpty else {
                 throw APIError.invalidResponse
             }
+            try Task.checkCancellation()
             try storage.save(newTokens)
         }
         refreshTask = task
-        defer { refreshTask = nil }
+        defer {
+            if refreshTask == task { refreshTask = nil }
+        }
         try await task.value
     }
 }

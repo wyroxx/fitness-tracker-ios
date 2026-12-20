@@ -32,7 +32,8 @@ struct RootView: View {
                 exerciseRepository: exerciseRepository,
                 muscleGroupRepository: muscleGroupRepository,
                 workoutRepository: workoutRepository,
-                profileRepository: profileRepository
+                profileRepository: profileRepository,
+                onLogout: sessionStore.logout
             )
         }
     }

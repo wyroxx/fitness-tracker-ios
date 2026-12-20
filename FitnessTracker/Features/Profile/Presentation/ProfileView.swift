@@ -3,11 +3,15 @@ import Charts
 
 struct ProfileView: View {
     @State private var viewModel: ProfileViewModel
+    private let onLogout: () throws -> Void
+    @State private var showLogoutConfirmation = false
+    @State private var logoutFailed = false
 
     @State private var insightRequestID = UUID()
 
-    init(viewModel: ProfileViewModel) {
+    init(viewModel: ProfileViewModel, onLogout: @escaping () throws -> Void) {
         _viewModel = State(initialValue: viewModel)
+        self.onLogout = onLogout
     }
 
     var body: some View {
@@ -77,6 +81,35 @@ struct ProfileView: View {
                 Text("Profile")
                     .font(.system(size: 22, weight: .semibold))
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(role: .destructive) {
+                        showLogoutConfirmation = true
+                    } label: {
+                        Label("Log out", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .accessibilityLabel("Profile options")
+            }
+        }
+        .alert("Log out?", isPresented: $showLogoutConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Log out", role: .destructive) {
+                do {
+                    try onLogout()
+                } catch {
+                    logoutFailed = true
+                }
+            }
+        } message: {
+            Text("You’ll need to sign in again to access your workouts on this device.")
+        }
+        .alert("Couldn’t log out", isPresented: $logoutFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
         }
     }
     private var volumeText: String {
