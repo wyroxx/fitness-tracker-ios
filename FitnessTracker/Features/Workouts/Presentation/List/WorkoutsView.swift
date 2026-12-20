@@ -3,6 +3,8 @@ import SwiftUI
 struct WorkoutsView: View {
     @State private var viewModel: WorkoutsViewModel
     @State private var isWorkoutEditorPresented = false
+    @State private var revealedWorkoutID: Int?
+    @State private var workoutToDelete: Workout?
 
     let muscleGroupsViewModel: MuscleGroupsViewModel
     let exerciseRepository: ExerciseRepository
@@ -48,12 +50,37 @@ struct WorkoutsView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 32)
                 } else {
-                    ForEach(viewModel.workouts.indices, id: \.self) { index in
-                        WorkoutCard(workout: viewModel.workouts[index])
+                    ForEach(viewModel.workouts) { workout in
+                        SwipeableWorkoutCard(workout: workout, revealedWorkoutID: $revealedWorkoutID) {
+                            workoutToDelete = workout
+                        }
+                        .disabled(viewModel.deletingWorkoutID != nil)
+                        .opacity(viewModel.deletingWorkoutID == workout.id ? 0.5 : 1)
+                        .transition(.opacity.combined(with: .move(edge: .leading)))
                     }
                 }
             }
             .padding()
+            .animation(.snappy(duration: 0.25), value: viewModel.workouts.map(\.id))
+        }
+        .alert("Delete workout?", isPresented: Binding(
+            get: { workoutToDelete != nil },
+            set: { if !$0 { workoutToDelete = nil } }
+        ), presenting: workoutToDelete) { workout in
+            Button("Delete", role: .destructive) {
+                revealedWorkoutID = nil
+                Task { await viewModel.deleteWorkout(id: workout.id) }
+            }
+            Button("Cancel", role: .cancel) {
+                revealedWorkoutID = nil
+            }
+        } message: { workout in
+            Text("“\(workout.title)” will be permanently deleted.")
+        }
+        .alert("Couldn’t delete workout", isPresented: $viewModel.deletionFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your workout is still in the list. Please try again.")
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -63,11 +90,13 @@ struct WorkoutsView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    revealedWorkoutID = nil
                     isWorkoutEditorPresented = true
                 } label: {
                     Image(systemName: "plus")
                 }
                 .accessibilityLabel("Add workout")
+                .disabled(viewModel.deletingWorkoutID != nil)
             }
         }
         .task {

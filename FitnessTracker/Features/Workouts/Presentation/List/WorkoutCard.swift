@@ -96,7 +96,5 @@ struct WorkoutCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .shadow(color: .black.opacity(0.12), radius: 12, x: 0, y: 4)
     }
 }

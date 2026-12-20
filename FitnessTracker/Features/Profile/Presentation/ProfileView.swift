@@ -163,8 +163,9 @@ private struct StrengthProgressView: View {
                     .foregroundStyle(.black)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Color(.systemGray5), in: Capsule())
+                    .background(Color(.systemGray6), in: Capsule())
                 }
+                .buttonStyle(.plain)
 
                 Text("Estimated 1RM")
                     .font(.system(size: 14, weight: .medium))
