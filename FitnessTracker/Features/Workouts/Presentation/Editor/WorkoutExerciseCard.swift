@@ -10,7 +10,7 @@ struct WorkoutExerciseCard: View {
             Spacer()
                 .frame(height: 4)
             ForEach(exercise.sets.indices, id: \.self) { index in
-                Text("Set \(index + 1): \(exercise.sets[index].weight ?? 0)")
+                Text(exercise.sets[index].displayText)
                     .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                 

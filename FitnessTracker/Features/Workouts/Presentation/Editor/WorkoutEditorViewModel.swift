@@ -19,6 +19,9 @@ final class WorkoutEditorViewModel {
     var canSave: Bool {
         !isSaving && !exercises.isEmpty
             && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && exercises.allSatisfy { exercise in
+                !exercise.sets.isEmpty && exercise.sets.allSatisfy { $0.validationError == nil }
+            }
     }
 
     func save() async -> Bool {

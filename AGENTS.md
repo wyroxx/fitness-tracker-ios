@@ -61,3 +61,4 @@ FitnessTracker/
 - Do not introduce new dependencies without approval.
 - Report any known issues and unverified changes.
 - Do not change existing API contracts.
+- Do not change existing UI, ask for permission when implementing new UI

@@ -33,7 +33,7 @@ struct WorkoutSetCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay {
             RoundedRectangle(cornerRadius: 16)
-                .stroke(.black.opacity(0.1), lineWidth: 2)
+                .stroke(.black.opacity(0.1), lineWidth: 1.5)
         }
     }
 }

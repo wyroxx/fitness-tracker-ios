@@ -1,27 +1,24 @@
 import SwiftUI
 
 struct WorkoutExerciseEditorView: View {
-    let exercise: WorkoutExercise
+    @State private var viewModel: WorkoutExerciseEditorViewModel
     let onSave: (WorkoutExercise) -> Void
     let onCancel: () -> Void
-    
-    @State private var sets: [WorkoutSet]
 
     init(
         exercise: WorkoutExercise,
         onSave: @escaping (WorkoutExercise) -> Void,
         onCancel: @escaping () -> Void
     ) {
-        self.exercise = exercise
+        _viewModel = State(initialValue: WorkoutExerciseEditorViewModel(exercise: exercise))
         self.onSave = onSave
         self.onCancel = onCancel
-        _sets = State(initialValue: exercise.sets)
     }
     
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Text(exercise.name)
+                Text(viewModel.exercise.name)
                     .font(.system(size: 20, weight: .medium))
                 Spacer()
                 Button {
@@ -38,32 +35,17 @@ struct WorkoutExerciseEditorView: View {
                 ],
                 spacing: 10
             ) {
-                ForEach(sets.indices, id: \.self) { index in
-                    WorkoutSetCard(
-                        set: $sets[index]
-                    )
+                ForEach(viewModel.sets.indices, id: \.self) { index in
+                    WorkoutSetCard(set: $viewModel.sets[index])
                 }
             }
             HStack(spacing: 60) {
-                Button("Add set") {
-                    if sets.count < 6 {
-                        sets.append(
-                            WorkoutSet(
-                                setNumber: sets.count + 1,
-                                weight: nil,
-                                reps: nil
-                            )
-                        )
-                    }
-                }
-                
+                Button("Add set", action: viewModel.addSet)
+
                 Button("Save") {
-                    let updatedExercise = WorkoutExercise(
-                        id: exercise.id,
-                        name: exercise.name,
-                        sets: sets
-                    )
-                    onSave(updatedExercise)
+                    if let exercise = viewModel.validatedExercise() {
+                        onSave(exercise)
+                    }
                 }
                 .foregroundStyle(.white)
                 .padding(EdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18))
@@ -78,6 +60,15 @@ struct WorkoutExerciseEditorView: View {
                     )
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            if let message = viewModel.validationMessage {
+                Text(message)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(10)
+                    .frame(maxWidth: .infinity)
+                    .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             }
         }
         .padding()
