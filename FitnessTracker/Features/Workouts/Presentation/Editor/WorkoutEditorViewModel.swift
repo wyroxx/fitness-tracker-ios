@@ -45,7 +45,7 @@ final class WorkoutEditorViewModel {
         error = nil
         defer { isSaving = false }
 
-        let workout = Workout(
+        let workout = WorkoutDraft(
             title: title,
             startedAt: ISO8601DateFormatter().string(from: startedAt),
             exercises: rows.map(\.exercise)

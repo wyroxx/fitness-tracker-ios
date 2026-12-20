@@ -9,12 +9,16 @@ struct WorkoutRepositoryImpl: WorkoutRepository {
         try await apiClient.get("/trainings")
     }
 
-    func createWorkout(_ workout: Workout) async throws {
+    func createWorkout(_ workout: WorkoutDraft) async throws {
         let request = CreateWorkoutRequest(
             title: workout.title,
             startedAt: workout.startedAt,
             sessions: [workout]
         )
         let _: IgnoredResponse = try await apiClient.post("/trainings", body: request)
+    }
+
+    func deleteWorkout(id: Int) async throws {
+        try await apiClient.delete("/trainings/\(id)")
     }
 }

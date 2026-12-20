@@ -29,6 +29,15 @@ final class APIClient {
         return try decoder.decode(T.self, from: data)
     }
     
+    func delete(_ endpoint: String) async throws {
+        guard let url = URL(string: baseURL + endpoint) else {
+            throw APIError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        _ = try await execute(request)
+    }
+
     func post<Body: Encodable, Response: Decodable>(
         _ endpoint: String,
         body: Body,
