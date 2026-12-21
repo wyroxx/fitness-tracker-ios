@@ -1,94 +1,94 @@
-# Fitness Tracker
-A native iOS application for logging strength training, tracking workouts, and understanding training progress.
-Built with Swift and SwiftUI, with a feature-based architecture and a REST API integration.
+# Arc - Fitness Tracker
+
+## Overview
+Arc is a native iOS app for logging workouts and tracking personal progress. Built with SwiftUI to help you build strength. 
+The app follows the MVVM pattern with a feature-first architecture and communicates with a backend through a REST API.
 
 ## Screenshots
-
 <p align="center">
-  <img src="screenshots/history.png" width="30%">
-  <img src="screenshots/groups.png" width="30%">
-  <img src="screenshots/arms.png" width="30%">
+  <img src="screenshots/login.png" width="23%">
+  <img src="screenshots/trainings.png" width="23%">
+  <img src="screenshots/muscle_groups.png" width="23%">
+  <img src="screenshots/exercises.png" width="23%">
 </p>
 
 <p align="center">
-  <img src="screenshots/sets.png" width="30%">
-  <img src="screenshots/profile.png" width="30%">
-  <img src="screenshots/profile_more.png" width="30%">
+  <img src="screenshots/sets.png" width="23%">
+  <img src="screenshots/editor.png" width="23%">
+  <img src="screenshots/profile_1.png" width="23%">
+  <img src="screenshots/profile_2.png" width="23%">
 </p>
 
 ## Features
 - **Workout logging** — create workouts and record exercises, sets, repetitions, and weights.
 - **Workout history** — browse previously saved training sessions.
 - **Exercise library** — discover exercises organized by muscle group.
+- **Weekly overview** — track workout frequency, total sets, and training volume.
+- **Strength progress** — visualize estimated one-repetition maximum (1RM) over time.
+- **Muscle balance** — visualize training distribution across muscle groups.
+- **AI Coach** — receive personalized training insights and ask questions based on workout history.
 - **Authentication** — account registration, login, and session restoration.
-- **Backend integration** — retrieve and save training data through a REST API.
 
 ## Tech Stack
 
-| Technology | Purpose |
-| --- | --- |
-| Swift | Application development |
-| SwiftUI | Declarative user interface |
-| Observation (`@Observable`) | View model state management |
-| Swift Concurrency | Asynchronous operations with `async/await` |
-| URLSession | HTTP networking |
-| Codable | JSON encoding and decoding |
-| KeychainAccess | Secure token storage |
-| Swift Package Manager | Dependency management |
+- **Language:** Swift
+- **UI:** SwiftUI, Swift Charts
+- **State Management:** Observation (@Observable)
+- **Concurrency:** async/await
+- **Networking:** URLSession, REST API, Codable
+- **Authentication:** JWT, KeychainAccess
+- **Dependency Management:** Swift Package Manager
+
+## Architecture
+
+The app follows a feature-first MVVM architecture with separation into Data, Domain, and Presentation layers. SwiftUI views observe ViewModels using the Observation framework, while repositories abstract data access and handle DTO-to-domain mapping. 
+Networking is centralized in a shared APIClient built with URLSession and async/await, providing request execution, response decoding, and error handling. 
+Authentication is based on JWT access and refresh tokens stored in Keychain, with automatic token refresh and coordination of concurrent refresh requests.
+Dependencies are provided through dependency injection, while SessionStore manages the global authentication state.
 
 ### Project Structure
 
 ```text
 FitnessTracker/
 ├── App/
+│   ├── FitnessTrackerApp.swift
+│   ├── MainView.swift
+│   ├── RootView.swift
+│   └── SessionStore.swift
+│
 ├── Core/
-└── Features/
-    ├── Auth/
-    ├── Exercises/
-    ├── MuscleGroups/
-    ├── Profile/
-    └── Workouts/
-        ├── Data/
-        ├── Domain/
-        └── Presentation/
+│   ├── APIClient.swift
+│   └── APIError.swift
+│
+├── Features/
+│   ├── Auth/
+│   │   ├── Data/
+│   │   ├── Domain/
+│   │   └── Presentation/
+│   │
+│   ├── Exercises/
+│   ├── MuscleGroups/
+│   ├── Profile/
+│   └── Workouts/
+│
+└── Assets.xcassets/
 ```
 
-## Technical Highlights
+## Installation
 
-### Authentication and Token Refresh
+1. Clone the iOS and backend repositories:
 
-The application uses access and refresh tokens stored in the iOS Keychain. Authenticated requests attach a bearer token. When a request receives an HTTP 401 response, the API client refreshes the session and retries the original request once.
+  ```bash
+  git clone https://github.com/wyroxx/fitness-tracker-ios.git
+  git clone https://github.com/wyroxx/fitness-tracker-backend.git
+  ```
 
-`TokenRefreshCoordinator` shares an in-flight refresh task between concurrent requests. It also checks whether the rejected access token has already been replaced, avoiding redundant refresh requests.
+2. Follow the instructions in the backend [README.md](https://github.com/wyroxx/fitness-tracker-backend) to start it.
 
-### Networking
+3. Open `FitnessTracker.xcodeproj` in Xcode.
 
-A shared `APIClient` provides generic, type-safe request methods, centralized HTTP error handling, and automatic conversion between snake_case JSON keys and Swift property names.
+4. Wait for Swift Package Manager to resolve dependencies.
 
-### Dependency Injection
+5. Select an iOS Simulator or a physical device.
 
-Repositories are injected through protocols, keeping view models independent of concrete networking implementations and making them easier to test in isolation.
-
-## Getting Started
-
-### Requirements
-
-- Xcode with the iOS 26.2 SDK or newer
-- iOS 26.2 or newer simulator or device
-- A running, compatible backend API
-
-### Setup
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/wyroxx/fitness-tracker-ios.git
-   cd fitness-tracker-ios
-   open FitnessTracker.xcodeproj
-   ```
-
-2. Allow Xcode to resolve Swift Package Manager dependencies.
-3. Configure the backend URL in `FitnessTracker/App/FitnessTrackerApp.swift`. The current default is `http://localhost:8080`.
-4. Select an iOS simulator or device and build and run the application.
-
-For a physical device, use a backend address reachable from the device instead of `localhost`. A compatible backend must be running for authentication and workout synchronization to work.
+6. Build and run the application (`Cmd + R`).
